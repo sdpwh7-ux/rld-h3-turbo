@@ -4,11 +4,11 @@
 
 **Three sampling steps for pi-H3 1.5. One editable timeline for a fixed camera.** Generate a short audiovisual shot with MiniMax-H3 in ComfyUI, extend it with PrefixStream, or replace a single window on a different machine.
 
-[Research note](docs/hf_blog_en.md) · [中文技术报告](docs/hf_blog_zh.md) · [Measurements](assets/measurements.csv) · [16-scene protocol](benchmarks/run_rld_h3_bench16.py) · [Offline checks](docs/offline_checks.md) · [MIT](LICENSE)
+[Research note](docs/hf_blog_en.md) · [中文技术报告](docs/hf_blog_zh.md) · [Measurements](assets/measurements.csv) · [48-clip Bench16 CSV](assets/measurements_bench16.csv) · [16-scene protocol](benchmarks/run_rld_h3_bench16.py) · [Offline checks](docs/offline_checks.md) · [MIT](LICENSE)
 
 A 124-frame shot at 704 × 1248 took **15.80 s** with a warm three-step sampler on a 96 GB RTX PRO 6000 Blackwell Server Edition. The four-step PI-4 reference took **27.82 s** with a reload and **24.72 s** warm. That gives **1.76×** and **1.56×** respectively. Neither comparison establishes a general 2× speedup.
 
-These are historical research runs, including separate trials for long takes and refinement. The independent package and public 16-scene suite await GPU replication. We include the aggregate data and original generated reference cards as code. No weights, recorded voices or training media are bundled.
+In `v0.2.0`, we completed the full **48-output public 16-scene replication** on warm 96 GB RTX PRO 6000 Blackwell hardware across 480P, 720P, and 1080P RefVSR. Across all 14 short shots (124 frames, 5.17 s), warm three-step generation averaged **6.54 s** at 480 × 864 and **13.30 s** at 704 × 1248, while 2× TaoMate-RefVSR delivery to 1080 × 1920 averaged **33.31 s** for refinement alone (**39.85 s** end to end). All 48 clips verified at exact frame counts with 48 kHz stereo audio (`av_delta <= 0.67 ms`). Six copyright-free compressed demo clips (`< 2 MB` each) and the full 48-row CSV are bundled below. No weights, recorded voices or external media are bundled.
 
 ![Wall-time waterfall from PI-4 to three-step H3](assets/figures/fig1_waterfall.png)
 
@@ -91,12 +91,28 @@ python benchmarks/run_rld_h3_bench16.py --execute --comfy-root ../.. --out runs
 
 For a quick test add `--scene 1 --routes 720`. To run all direct generations without the optional refiner, use `--routes 480 720`. A later `--routes 1080` reads the 480 outputs from the same directory. Keep generated files outside a release tree.
 
-| Route | Actual portrait dimensions | Evidence |
-|---|---|---|
-| 480P draft | 480 × 864 | Separate 124-frame trial took 6.02 s |
-| 720P class | 704 × 1248 | 15.80 s in the speed trial, 16.24 s in the resolution trial |
-| RefVSR 2× | 960 × 1728 | 29.81 s refinement alone with a reference |
-| 1080P delivery | 1080 × 1920 | Planned scale and center crop after 2×. No measured full-suite time |
+| Route | Actual portrait dimensions | 14 short shots (124 f) | `prop-swap` (481 f / 20.04 s) | `long-take` (1,399 f / 58.29 s) | Peak GPU memory* |
+|---|---|---:|---:|---:|---:|
+| 480P draft | 480 × 864 | **6.54 s** (6.51–6.58 s) | **33.22 s** | **101.21 s** | 49.80 GiB |
+| 720P direct | 704 × 1248 | **13.30 s** (13.26–13.34 s) | **66.82 s** | **208.56 s** | 51.62 GiB |
+| 1080P RefVSR (2× on 480P) | 1080 × 1920 | **33.31 s** refiner / 39.85 s total | **126.50 s** refiner / 159.71 s total | **377.28 s** refiner / 478.49 s total | 55.35 GiB |
+
+*Measured on a 96 GB RTX PRO 6000 Blackwell with warm sidecar weights resident (~47.9 GiB idle baseline); peak GPU memory stayed flat across all 48 outputs with zero upward drift. Full per-scene numbers and SHA-256 digests are in [assets/measurements_bench16.csv](assets/measurements_bench16.csv).
+
+![Public 16-scene replication results across 480P, 720P and 1080P RefVSR](assets/figures/fig5_bench16.png)
+
+### Verified public demo clips
+
+All six clips below were generated from the unbranded geometric cards in `run_rld_h3_bench16.py`, verified frame-by-frame with audio at 4 fps, and compressed under 2 MB with BT.709 H.264 and 48 kHz stereo AAC:
+
+| Clip | Route & size | Measured wall time | Notes from 4 fps audiovisual review |
+|---|---|---:|---|
+| [portrait-480.mp4](assets/demos/portrait-480.mp4) | 480 × 864 · 591 KB | 6.56 s | Synced English speech and lighting shift; draft baseline for RefVSR comparison |
+| [portrait-1080.mp4](assets/demos/portrait-1080.mp4) | 1080 × 1920 · 1.5 MB | 33.21 s refiner (39.77 s total) | Paired RefVSR output on `portrait-480`; sharper paper edges, eyes and frames with stable audio sync |
+| [dialogue-720.mp4](assets/demos/dialogue-720.mp4) | 704 × 1248 · 484 KB | 13.31 s | Two seated speakers alternating native English dialogue ("Ready?" / "Ready.") with clean separation |
+| [kitchen-720.mp4](assets/demos/kitchen-720.mp4) | 704 × 1248 · 1.4 MB | 13.31 s | Overhead two-hand dough rolling with synchronized foley audio and stable five-finger geometry |
+| [pour-1080.mp4](assets/demos/pour-1080.mp4) | 1080 × 1920 · 1.4 MB | 33.33 s refiner (39.86 s total) | Clear glass refraction, rising bubbles and synchronized water pouring audio |
+| [pendulum-1080.mp4](assets/demos/pendulum-1080.mp4) | 1080 × 1920 · 730 KB | 32.92 s refiner (39.43 s total) | Damped brass pendulum motion with crisp thin string and zero double-edge ghosting |
 
 ![Original input cards in scene order](assets/bench16_cards.png)
 

@@ -65,8 +65,24 @@ The public package stores its own ZIP-based ClipBin with AV latents, per-window 
 
 A seated presenter exchanging two objects passed. A pair of speakers alternated correctly on native audio, but a single global voice conversion collapsed their distinction. Keep native audio for dialogue. Moving a prop too far sideways still produced visible ghosting. A walk toward the camera produced a 4.23× jump as the first-frame Anchor Sink pulled framing back. Separate such moves into independent shots.
 
-## Resolution and replication
+## Resolution and 16-scene GPU replication
 
-A 480 × 864 draft took 6.02 s. Reference-guided TaoMate-RefVSR at 2× added 29.81 s for **960 × 1728**, excluding model switching. The 35.83 s total buys a second pass at detail. It exceeds direct 720P generation. Without the matching reference, sharp invented strokes can survive for many frames.
+In earlier isolated trials, a 480 × 864 draft took 6.02 s and reference-guided TaoMate-RefVSR at 2× added 29.81 s for 960 × 1728, excluding model switching. In `v0.2.0`, we executed the complete **48-output** [public 16-scene suite](../benchmarks/run_rld_h3_bench16.py) on a warm 96 GB RTX PRO 6000 Blackwell Server Edition (14 short 124-frame shots plus 481-frame `prop-swap` and 1,399-frame `long-take` across 480P, 720P, and 1080P RefVSR).
 
-The [public script](../benchmarks/run_rld_h3_bench16.py) pairs 14 short shots and two longer timelines at 480P and 720P. It also defines **1080 × 1920 delivery** by scaling the 2× result to 1080 × 1944 and cropping 12 rows at each end. No public 16-scene results, full-resolution native 1080P generation measurements or long-form refinement scores are available yet. Report actual frames, seeds, model versions and end-to-end time when replicating. Review the images and audio together.
+![Public 16-scene replication results across 480P, 720P and 1080P RefVSR](../assets/figures/fig5_bench16.png)
+
+| Route | Delivery canvas | 14 short shots mean (range) | `prop-swap` (481 f) | `long-take` (1,399 f) | Max A/V delta |
+|---|---|---:|---:|---:|---:|
+| 480P draft | 480 × 864 | **6.54 s** (6.51–6.58 s) | 33.22 s | 101.21 s | 0.67 ms |
+| 720P direct | 704 × 1248 | **13.30 s** (13.26–13.34 s) | 66.82 s | 208.56 s | 0.67 ms |
+| 1080P RefVSR (2× on 480P) | 1080 × 1920 | **33.31 s** (32.57–33.79 s)* | 126.50 s* | 377.28 s* | 0.67 ms |
+
+*1080P RefVSR times report the refinement and delivery pass alone on top of the 480P input (total two-stage time: 39.85 s short mean, 159.71 s for `prop-swap`, 478.49 s for `long-take`). Because 1080 × 1920 delivery scales the 2× output to 1080 × 1944 and crops 12 rows at top and bottom, this path is a reference-guided upscaling pipeline rather than native 1080P generation. Every run passed `ffprobe` checks for exact frame count, 48 kHz stereo audio, and `<= 0.67 ms` stream duration delta (full table in [measurements_bench16.csv](../assets/measurements_bench16.csv)).
+
+### Findings from 4 fps audiovisual inspection
+
+We inspected all 48 outputs on a 16-scene contact grid and audited 11 clips end-to-end at 4 fps with audio. Every clip rendered cleanly with zero black frames or GPU memory drift (`49.8 / 51.6 / 55.3 GiB` peak across 480P / 720P / 1080P on a warm card). Six representative clips under 2 MB are published in [assets/demos/](../assets/demos/): `portrait-480.mp4`, `portrait-1080.mp4`, `dialogue-720.mp4`, `kitchen-720.mp4`, `pour-1080.mp4`, and `pendulum-1080.mp4`.
+
+Manual audiovisual review also exposed two genuine limitations worth noting before deployment:
+- **Unprompted speech on silent human actions**: in `prop-swap-720.mp4` (20.04 s, 3 windows), visual continuity across both seams (7.29 s and 13.67 s) stayed smooth with zero jump or ghosting, but because the prompt omitted a `<d>...</d>` dialogue tag, the model hallucinated unscripted speech over a silent tabletop action. Add explicit dialogue tags or explicit silence constraints when filming human presenters.
+- **Abrupt subject cut in macro focus shifts**: in `macro-720.mp4`, instead of smoothly racking focus between two adjacent buttons, the clip cut directly from a coral button to a blue button at 3.0 s. Inspect focus-pull shots frame by frame rather than relying on mid-frame thumbnails.

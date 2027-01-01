@@ -9,5 +9,6 @@ build/
 runs/
 *.clipbin
 *.mp4
+!assets/demos/*.mp4
 *.mkv
 *.safetensors

@@ -23,12 +23,29 @@ def test_bench16(tmp_path):
 
 def test_figures():
     pngs = sorted((ROOT / "assets" / "figures").glob("*.png"))
-    assert len(pngs) == 4
+    assert len(pngs) == 5
     for png in pngs:
         with Image.open(png) as im:
             assert im.info["dpi"] == pytest.approx((300, 300), abs=.001)
             assert im.size == (3150, 1575)
         assert ET.parse(png.with_suffix(".svg")).getroot().tag.endswith("svg")
+
+
+def test_bench16_measurements_and_demos():
+    from benchmarks.run_rld_h3_bench16 import probe
+    with (ROOT / "assets" / "measurements_bench16.csv").open() as f:
+        brows = list(csv.DictReader(f))
+    assert len(brows) == 48
+    assert len({r["scene"] for r in brows}) == 16
+    assert {int(r["route"]) for r in brows} == {480, 720, 1080}
+    assert all(float(r["av_delta_ms"]) <= 50.0 and int(r["audio_sr"]) == 48000 for r in brows)
+    demos = sorted((ROOT / "assets" / "demos").glob("*.mp4"))
+    assert len(demos) == 6
+    expected_dims = {"480": [480, 864], "720": [704, 1248], "1080": [1080, 1920]}
+    for demo in demos:
+        assert demo.stat().st_size < 2_000_000
+        route = demo.stem.rsplit("-", 1)[-1]
+        assert probe(demo) == [*expected_dims[route], 124, 48000, 2]
 
 
 def test_measured_rows():

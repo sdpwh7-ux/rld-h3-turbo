@@ -136,8 +136,46 @@ def reshoot():
     save(fig, "fig4_reshoot", "Historical middle edits, zero-based indices 1 and 4. Cache reuse preserves inputs. Re-encoding and boundary blending can change pixels.")
 
 
+def bench16():
+    with (ASSETS / "measurements_bench16.csv").open() as f:
+        brows = list(csv.DictReader(f))
+    fig = page(5, "Public 16-scene replication   /   48 outputs",
+               "480 × 864 draft   ·   704 × 1248 direct   ·   1080 × 1920 RefVSR (2× on 480P)   ·   Warm wall time in seconds")
+    # Left panel: 14 short shots (124 frames, 5.17 s) across 3 routes
+    ax = fig.add_axes([.085, .23, .38, .42])
+    ax.set_title("14 short shots (124 frames / 5.17 s)", loc="left", weight="bold", fontsize=11, pad=12)
+    ax.grid(axis="y", color=SOFT)
+    routes = [(480, "480P\ndraft", TEAL), (720, "720P\ndirect", BLUE), (1080, "1080P\nRefVSR*", INK)]
+    for i, (rt, _, col) in enumerate(routes):
+        vals = np.array([float(r["seconds"]) for r in brows if int(r["route"]) == rt and int(r["frames"]) == 124])
+        mean = vals.mean()
+        ax.bar(i, mean, width=.56, color=col, alpha=.92)
+        ax.errorbar(i, mean, yerr=[[mean - vals.min()], [vals.max() - mean]], fmt="none", ecolor=INK, elinewidth=1.4, capsize=4)
+        ax.text(i, vals.max() + 1.4, f"{mean:.2f} s\n({vals.min():.2f}–{vals.max():.2f})", ha="center", va="bottom", fontsize=9, weight="bold", color=col)
+    ax.set(ylim=(0, 44), yticks=range(0, 45, 10), xticks=range(3), xticklabels=[r[1] for r in routes])
+    ax.set_ylabel("Wall time (s)")
+
+    # Right panel: multi-window long takes (481f and 1,399f) across 3 routes
+    ax2 = fig.add_axes([.555, .23, .395, .42])
+    ax2.set_title("Multi-window long takes (PrefixStream / RefVSR)", loc="left", weight="bold", fontsize=11, pad=12)
+    ax2.grid(axis="y", color=SOFT)
+    scenes = [("prop-swap", "prop-swap\n481 f (20.04 s)"), ("long-take", "long-take\n1,399 f (58.29 s)")]
+    x = np.arange(len(scenes))
+    w = 0.24
+    for j, (rt, lbl, col) in enumerate([(480, "480P", TEAL), (720, "720P", BLUE), (1080, "1080P RefVSR*", INK)]):
+        vals = [float(next(r["seconds"] for r in brows if int(r["route"]) == rt and r["scene"] == sc)) for sc, _ in scenes]
+        pos = x + (j - 1) * w
+        ax2.bar(pos, vals, width=w * 0.9, color=col, label=lbl)
+        for px, v in zip(pos, vals):
+            ax2.text(px, v + 8, f"{v:.1f}", ha="center", va="bottom", fontsize=8.5, weight="bold", color=col)
+    ax2.set(ylim=(0, 440), yticks=range(0, 450, 100), xticks=x, xticklabels=[s[1] for s in scenes])
+    ax2.legend(frameon=False, ncol=3, loc="upper left", fontsize=9)
+    save(fig, "fig5_bench16", "*1080P RefVSR = refinement pass on 480P input (total: 39.85 s short, 159.7 s 20 s, 478.5 s 58 s). 48/48 verified: 48 kHz, av_delta <= 0.67 ms.")
+
+
 if __name__ == "__main__":
     latency()
     stream()
     seams()
     reshoot()
+    bench16()

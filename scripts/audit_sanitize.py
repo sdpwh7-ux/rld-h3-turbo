@@ -30,10 +30,14 @@ def scan(root):
             continue
         if not p.is_file() or "__pycache__" in rel.parts or ".pytest_cache" in rel.parts:
             continue
-        if p.stat().st_size >= 1_000_000:
+        is_demo_mp4 = p.suffix == ".mp4" and rel.parts[:2] == ("assets", "demos")
+        size_limit = 2_000_000 if is_demo_mp4 else 1_000_000
+        if p.stat().st_size >= size_limit:
             yield "large", rel
             continue
-        if p.suffix == ".png":
+        if is_demo_mp4:
+            body = ""
+        elif p.suffix == ".png":
             with Image.open(p) as im:
                 body = str(im.info)
                 im.verify()
