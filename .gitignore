@@ -1,0 +1,13 @@
+*.egg-info/
+__pycache__/
+*.pyc
+dist/
+build/
+.venv/
+.pytest_cache/
+.DS_Store
+runs/
+*.clipbin
+*.mp4
+*.mkv
+*.safetensors
